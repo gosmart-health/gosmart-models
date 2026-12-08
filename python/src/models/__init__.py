@@ -25,6 +25,13 @@ from models.dictionary import (  # noqa: E402
     MacroIncludeSpec,
     ModuleUsage,
     ModuleUsageSpec,
+    module_usage,
+)
+from models.result import (  # noqa: E402
+    STATUS_BAD_REQUEST,
+    STATUS_INTERNAL_ERROR,
+    STATUS_OK,
+    Result,
 )
 
 __all__ = [
@@ -41,4 +48,9 @@ __all__ = [
     "MacroIncludeSpec",
     "ModuleUsage",
     "ModuleUsageSpec",
+    "Result",
+    "STATUS_BAD_REQUEST",
+    "STATUS_INTERNAL_ERROR",
+    "STATUS_OK",
+    "module_usage",
 ]
