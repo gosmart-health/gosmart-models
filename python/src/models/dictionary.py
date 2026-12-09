@@ -1,29 +1,85 @@
 """Shared immutable Pydantic v2 models for GoSmart Dictionary Service REST contracts."""
 
 from enum import StrEnum
+from typing import Any
 
-from pydantic import ConfigDict, Field, BaseModel
+from pydantic import ConfigDict, Field, field_validator
 
 from models import GoSmartModel
 
 
-class ModuleUsage(BaseModel):
+class ModuleUsage(GoSmartModel):
+    """DICOM PS3.3 Module/Macro usage or PS3.5 Data Element requirement type metadata."""
+
+    model_config = ConfigDict(frozen=True)
+
     spec: str
     desc: str | None = None
     is_required: bool = Field(default=False)
     is_need_value: bool = Field(default=False)
+    is_conditional: bool = Field(default=False)
     is_optional: bool = Field(default=False)
 
-module_usage = {
+
+module_usage: dict[str, ModuleUsage] = {
     "M": ModuleUsage(spec="M", desc="Mandatory Module", is_required=True),
-    "C": ModuleUsage(spec="C", desc="Conditional Module"),
+    "C": ModuleUsage(spec="C", desc="Conditional Module", is_conditional=True),
     "U": ModuleUsage(spec="U", desc="Optional Module", is_optional=True),
-    "1": ModuleUsage(spec="1", desc="Presence and valued element required.", is_need_value=True),
-    "1C": ModuleUsage(spec="1C", desc="Presence required. Empty OK", is_required=True),
-    "2": ModuleUsage(spec="2", desc="If Present, requires a value", is_required=True, is_need_value=True),
-    "2C": ModuleUsage(spec="2C", desc="Present optionally. Empty OK."),
-    "3": ModuleUsage(spec="3", desc="Entirely optional", is_optional=True, is_need_value=False),
+    "1": ModuleUsage(
+        spec="1",
+        desc="Required to be present with a non-empty value.",
+        is_required=True,
+        is_need_value=True,
+    ),
+    "1C": ModuleUsage(
+        spec="1C",
+        desc="Conditionally required; if condition is met, must be present with a non-empty value.",
+        is_need_value=True,
+        is_conditional=True,
+    ),
+    "2": ModuleUsage(
+        spec="2",
+        desc="Required to be present; empty (zero-length) value allowed if unknown.",
+        is_required=True,
+    ),
+    "2C": ModuleUsage(
+        spec="2C",
+        desc="Conditionally required; if condition is met, must be present; empty (zero-length) value allowed.",
+        is_conditional=True,
+    ),
+    "3": ModuleUsage(
+        spec="3",
+        desc="Optional; presence and value are optional.",
+        is_optional=True,
+    ),
+    "None": ModuleUsage(
+        spec="None",
+        desc="No requirement type specified.",
+    ),
 }
+
+
+def resolve_module_usage(
+    raw_usage: str | ModuleUsage | None,
+    *,
+    default: str = "U",
+) -> ModuleUsage:
+    """Resolve a DICOM PS3.3 usage code or PS3.5 requirement type to a ``ModuleUsage`` model."""
+    if isinstance(raw_usage, ModuleUsage):
+        return raw_usage
+    if raw_usage is None:
+        return module_usage.get(default, ModuleUsage(spec=default))
+    cleaned = str(raw_usage).strip()
+    if not cleaned:
+        return module_usage.get(default, ModuleUsage(spec=default))
+    if cleaned in module_usage:
+        return module_usage[cleaned]
+    upper = cleaned.upper()
+    if upper in module_usage:
+        return module_usage[upper]
+    if upper == "NONE":
+        return module_usage["None"]
+    return ModuleUsage(spec=upper)
 
 
 class ConditionOperator(StrEnum):
@@ -69,7 +125,7 @@ class ModuleUsageSpec(GoSmartModel):
     information_entity: str
     usage: ModuleUsage
     structured_condition: ConditionExpr | None = None
-    conditional_statement: str | None = None # M:Mandatory, C:Conditional, U:User Option
+    conditional_statement: str | None = None  # M:Mandatory, C:Conditional, U:User Option
 
 
 class FuncGroupMacroSpec(GoSmartModel):
@@ -82,7 +138,7 @@ class FuncGroupMacroSpec(GoSmartModel):
     usage: ModuleUsage
     scope: str = Field(default="SHARED_OR_PER_FRAME")
     structured_condition: ConditionExpr | None = None
-    conditional_statement: str | None = None # M:Mandatory, C:Conditional, U:User Option
+    conditional_statement: str | None = None  # M:Mandatory, C:Conditional, U:User Option
 
 
 class MacroIncludeSpec(GoSmartModel):
@@ -117,11 +173,46 @@ class ElementRequirementSpec(GoSmartModel):
 
     path: str
     tag: str
-    requirement_type: str
+    requirement_type: ModuleUsage
+    keyword: str | None = None
+    element_name: str | None = None
+    description: str | None = None
     structured_condition: ConditionExpr | None = None
-    conditional_statement: str | None  = None # 1, 1C, 2, 2C and 3
+    conditional_statement: str | None = None  # 1, 1C, 2, 2C and 3
     nested_macros: tuple[MacroIncludeSpec, ...] = ()
     standard_url: str | None = None
+    external_reference_urls: tuple[str, ...] = ()
+
+    @field_validator("requirement_type", mode="before")
+    @classmethod
+    def _coerce_requirement_type(cls, value: Any) -> Any:
+        if isinstance(value, (ModuleUsage, dict)):
+            return value
+        if value is None or isinstance(value, str):
+            return resolve_module_usage(value, default="None")
+        return value
+
+
+class ConfidentialityProfileSpec(GoSmartModel):
+    """Normative DICOM PS3.15 Table E.1-1 Confidentiality Profile action codes."""
+
+    model_config = ConfigDict(frozen=True)
+
+    attribute_id: str
+    tag: str
+    name: str
+    std_comp_iod: bool = False
+    basic_profile: str
+    clean_desc_opt: str | None = None
+    clean_graph_opt: str | None = None
+    clean_struct_cont_opt: str | None = None
+    rtn_dev_id_opt: str | None = None
+    rtn_inst_id_opt: str | None = None
+    rtn_long_full_dates_opt: str | None = None
+    rtn_long_modif_dates_opt: str | None = None
+    rtn_pat_chars_opt: str | None = None
+    rtn_safe_priv_opt: str | None = None
+    rtn_uids_opt: str | None = None
 
 
 class ElementDictionaryEntry(GoSmartModel):
@@ -130,14 +221,18 @@ class ElementDictionaryEntry(GoSmartModel):
     model_config = ConfigDict(frozen=True)
 
     tag: str
+    formatted_tag: str | None = None
     keyword: str
+    name: str | None = None
     allowed_vrs: tuple[str, ...]
     vm_spec: str
     is_retired: bool = False
+    description: str | None = None
     enumerated_values: tuple[str, ...] = ()
     defined_terms: tuple[str, ...] = ()
     cid: str | None = None
     ps315_confidentiality_basic: bool = False
+    confidentiality_profile: ConfidentialityProfileSpec | None = None
 
 
 class CodedConcept(GoSmartModel):
@@ -166,6 +261,7 @@ __all__ = [
     "CodedConcept",
     "ConditionExpr",
     "ConditionOperator",
+    "ConfidentialityProfileSpec",
     "ContextGroupSpecification",
     "DictionaryServiceStatus",
     "ElementDictionaryEntry",
@@ -173,6 +269,7 @@ __all__ = [
     "FuncGroupMacroSpec",
     "MacroIncludeSpec",
     "ModuleUsage",
-    "module_usage",
     "ModuleUsageSpec",
+    "module_usage",
+    "resolve_module_usage",
 ]

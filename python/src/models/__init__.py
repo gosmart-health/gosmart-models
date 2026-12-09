@@ -17,6 +17,7 @@ from models.dictionary import (  # noqa: E402
     CodedConcept,
     ConditionExpr,
     ConditionOperator,
+    ConfidentialityProfileSpec,
     ContextGroupSpecification,
     DictionaryServiceStatus,
     ElementDictionaryEntry,
@@ -26,10 +27,12 @@ from models.dictionary import (  # noqa: E402
     ModuleUsage,
     ModuleUsageSpec,
     module_usage,
+    resolve_module_usage,
 )
 from models.result import (  # noqa: E402
     STATUS_BAD_REQUEST,
     STATUS_INTERNAL_ERROR,
+    STATUS_NOT_FOUND,
     STATUS_OK,
     Result,
 )
@@ -39,6 +42,7 @@ __all__ = [
     "CodedConcept",
     "ConditionExpr",
     "ConditionOperator",
+    "ConfidentialityProfileSpec",
     "ContextGroupSpecification",
     "DictionaryServiceStatus",
     "ElementDictionaryEntry",
@@ -51,6 +55,8 @@ __all__ = [
     "Result",
     "STATUS_BAD_REQUEST",
     "STATUS_INTERNAL_ERROR",
+    "STATUS_NOT_FOUND",
     "STATUS_OK",
     "module_usage",
+    "resolve_module_usage",
 ]
