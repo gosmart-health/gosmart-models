@@ -215,6 +215,16 @@ class ConfidentialityProfileSpec(GoSmartModel):
     rtn_uids_opt: str | None = None
 
 
+class DefiningModuleRef(GoSmartModel):
+    """Reference to a DICOM PS3.3 Module that defines a Data Element."""
+
+    model_config = ConfigDict(frozen=True)
+
+    module_id: str
+    module_name: str
+    is_retired: bool = False
+
+
 class ElementDictionaryEntry(GoSmartModel):
     """Normative PS3.6 Data Element dictionary entry and PS3.15 confidentiality metadata."""
 
@@ -233,6 +243,7 @@ class ElementDictionaryEntry(GoSmartModel):
     cid: str | None = None
     ps315_confidentiality_basic: bool = False
     confidentiality_profile: ConfidentialityProfileSpec | None = None
+    defining_modules: tuple[DefiningModuleRef, ...] = ()
 
 
 class CodedConcept(GoSmartModel):
@@ -263,6 +274,7 @@ __all__ = [
     "ConditionOperator",
     "ConfidentialityProfileSpec",
     "ContextGroupSpecification",
+    "DefiningModuleRef",
     "DictionaryServiceStatus",
     "ElementDictionaryEntry",
     "ElementRequirementSpec",

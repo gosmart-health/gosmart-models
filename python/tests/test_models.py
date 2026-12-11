@@ -13,6 +13,7 @@ from models import (
     ConditionExpr,
     ConditionOperator,
     ConfidentialityProfileSpec,
+    DefiningModuleRef,
     ElementDictionaryEntry,
     ElementRequirementSpec,
     FuncGroupMacroSpec,
@@ -184,6 +185,7 @@ def test_element_dictionary_entry_and_confidentiality_profile() -> None:
     assert minimal.description is None
     assert minimal.ps315_confidentiality_basic is False
     assert minimal.confidentiality_profile is None
+    assert minimal.defining_modules == ()
 
     profile = ConfidentialityProfileSpec(
         attribute_id="00184000",
@@ -193,6 +195,18 @@ def test_element_dictionary_entry_and_confidentiality_profile() -> None:
         basic_profile="X",
         clean_desc_opt="C",
     )
+    active_mod = DefiningModuleRef(
+        module_id="general-acquisition",
+        module_name="General Acquisition",
+    )
+    retired_mod = DefiningModuleRef(
+        module_id="overlay-plane",
+        module_name="Overlay Plane",
+        is_retired=True,
+    )
+    assert active_mod.is_retired is False
+    assert retired_mod.is_retired is True
+
     enriched = ElementDictionaryEntry(
         tag="00184000",
         formatted_tag="(0018,4000)",
@@ -204,10 +218,14 @@ def test_element_dictionary_entry_and_confidentiality_profile() -> None:
         description="User-defined comments about the acquisition.",
         ps315_confidentiality_basic=True,
         confidentiality_profile=profile,
+        defining_modules=(active_mod, retired_mod),
     )
 
     # Immutable and hashable
     assert len({enriched, minimal}) == 2
+    assert len({active_mod, retired_mod}) == 2
+    with pytest.raises(ValidationError):
+        active_mod.module_name = "Changed"  # type: ignore[misc]
     with pytest.raises(ValidationError):
         profile.basic_profile = "Z"  # type: ignore[misc]
     with pytest.raises(ValidationError):
@@ -217,6 +235,7 @@ def test_element_dictionary_entry_and_confidentiality_profile() -> None:
     restored = ElementDictionaryEntry.model_validate_json(enriched.model_dump_json())
     assert restored == enriched
     assert restored.confidentiality_profile == profile
+    assert restored.defining_modules == (active_mod, retired_mod)
 
 
 def test_ciod_specification_hashable_with_frozen_module_usage() -> None:
@@ -247,6 +266,7 @@ def test_ciod_specification_hashable_with_frozen_module_usage() -> None:
 def test_public_exports_are_complete() -> None:
     for symbol in (
         "ConfidentialityProfileSpec",
+        "DefiningModuleRef",
         "ElementDictionaryEntry",
         "ElementRequirementSpec",
         "ModuleUsage",
@@ -262,5 +282,6 @@ def test_public_exports_are_complete() -> None:
         assert hasattr(models, symbol)
 
     assert "ConfidentialityProfileSpec" in dictionary_mod.__all__
+    assert "DefiningModuleRef" in dictionary_mod.__all__
     assert "resolve_module_usage" in dictionary_mod.__all__
     assert "STATUS_NOT_FOUND" in result_mod.__all__
